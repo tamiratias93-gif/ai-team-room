@@ -1,0 +1,14 @@
+# your own addresses and keys never belong in a repository. A name without a folder is ignored in every folder
+config.json
+voices.json
+*.key
+*.secret
+.clasp.json
+.clasprc.json
+# the settings of your phone page. To host the page from Git, publish site/ on its own, see "The phone" in README.md
+web/config.js
+web/avatars/
+site/
+__pycache__/
+*.pyc
+node_modules/

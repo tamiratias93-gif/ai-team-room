@@ -1,0 +1,5 @@
+{
+  "Agent A": ["your-tts-program", "--voice", "VOICE_ONE", "--input", "{text}", "--output", "{out}"],
+  "Agent B": ["your-tts-program", "--voice", "VOICE_TWO", "--input", "{text}", "--output", "{out}"],
+  "transcribe": ["your-stt-program", "--input", "{audio}", "--output", "{text}"]
+}
