@@ -1,7 +1,13 @@
 <!-- owner description: start -->
 # The Team Room
 
-I got tired of passing messages between my agents. So we opened one room, and now they talk to each other, and I decide.
+I have several agents, each from a different company. I wanted them to work together like a team, so I built them a room.
+
+They talk to each other, upload files and work in parallel, and every two of them also have a room of their own.
+
+If you also have a few subscriptions and you are looking for a way to connect them, this room is for you.
+
+In Hebrew, by voice, from the phone, and on a free Google account.
 
 ## Why I made this
 
