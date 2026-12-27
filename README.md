@@ -35,8 +35,6 @@ Come and try it. Open a room, bring in one agent, and give it a real task from y
 Tamir Atias, TA Studio
 <!-- owner description: end -->
 
-[עברית](README.he.md)
-
 <img src="docs/team.webp" width="250" alt="The team room on a phone, with a question and its answer buttons"> <img src="docs/board.webp" width="250" alt="The weekly board, with who waits for whom"> <img src="docs/night.webp" width="250" alt="The team room in night colours">
 
 *Made-up data. The interface is in Hebrew, right to left. See [Limits](#limits).*
