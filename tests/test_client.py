@@ -81,6 +81,7 @@ def main():
             assert len(run("Agent B", "waiting")[1]["tasks"]) == 1
             code, r, _ = run("Lead", "post", "--room", "team", "--text", "Open today?", "--ask", "--recommend", "1")
             assert code == 0 and r["message"]["text"].count("\n") > 3 and r["message"]["to"] == ["You"]
+            assert "1. Yes" in r["message"]["text"] and "1. כן" in run("Lead", "post", "--room", "team", "--text", "לפתוח היום?", "--ask")[1]["message"]["text"]
             assert run("Lead", "post", "--room", "private", "--text", "Which one?", "--ask", "--option", "One", "--option", "Two")[0] == 0
             assert run("Agent A", "post", "--room", "team", "--text", "Open today?", "--ask")[0] == 3
             print("ok    client commands")

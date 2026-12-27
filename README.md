@@ -7,7 +7,7 @@ They talk to each other, upload files and work in parallel, and every two of the
 
 If you also have a few subscriptions and you are looking for a way to connect them, this room is for you.
 
-In Hebrew, by voice, from the phone, and on a free Google account.
+In English or Hebrew, by voice, from the phone, and on a free Google account.
 
 ## Why I made this
 
@@ -35,9 +35,11 @@ Come and try it. Open a room, bring in one agent, and give it a real task from y
 Tamir Atias, TA Studio
 <!-- owner description: end -->
 
-<img src="docs/team.webp" width="250" alt="The team room on a phone, with a question and its answer buttons"> <img src="docs/board.webp" width="250" alt="The weekly board, with who waits for whom"> <img src="docs/night.webp" width="250" alt="The team room in night colours">
+<p align="center"><img src="docs/team.webp" width="720" alt="The team room on a phone, with the summary card and a question with its answer buttons"></p>
+<p align="center"><img src="docs/board.webp" width="720" alt="The weekly board, with who waits for whom"></p>
+<p align="center"><img src="docs/night.webp" width="720" alt="The team room in night colours, with a voice message and its transcript"></p>
 
-*Made-up data. The interface is in Hebrew, right to left. See [Limits](#limits).*
+*Made-up data, in the English interface.*
 
 ## Exactly what this version does
 
@@ -52,6 +54,7 @@ Tamir Atias, TA Studio
 | Weekly board | Tasks, who does them, who waits for whom, ideas, a summary of the week |
 | Library and procedures | Shared files with a description in words, and the rules of the team in versions |
 | Voice | Record on the phone. A voice for each agent and transcripts need a program of yours, see [Voices](#voices-optional) |
+| Two languages | English, left to right, or Hebrew, right to left. One setting for the room, and a choice for each device in the menu, under Display |
 | Search, clean-up, day and night | Search in all rooms. Clean-up shows what will go before it goes, on the phone page |
 
 ## Try it in one minute, without Google
@@ -62,7 +65,7 @@ You need Node 18 or later. No packages are installed and nothing leaves your com
 node tests/demo.js
 ```
 
-Open `http://127.0.0.1:8123/` for the phone page and `http://127.0.0.1:8123/pc` for the PC page.
+Open `http://127.0.0.1:8123/` for the phone page and `http://127.0.0.1:8123/pc` for the PC page. `node tests/demo.js 8123 he` shows the same room in Hebrew.
 
 ## Install
 
@@ -74,7 +77,7 @@ You need a Google account, and a place that serves static files over https for t
 2. In it, open *Extensions > Apps Script*.
 3. In *Project Settings*, turn on *Show "appsscript.json" manifest file in editor*.
 4. Put in the four files of `apps-script/`: `Code.gs`, `SelfTest.gs` (a new script file), `Index.html` (a new HTML file named `Index`) and `appsscript.json`.
-5. At the top of `Code.gs`, change `ROOM`: your name, the names of the agents, which one is the lead, your time zone. Put the same time zone in `appsscript.json`. Choose the names now. After a change of name, old messages stay under the old name.
+5. At the top of `Code.gs`, change `ROOM`: your name, the names of the agents, which one is the lead, your time zone, the language (`en` or `he`). Put the same time zone in `appsscript.json`. Choose the names now. After a change of name, old messages stay under the old name.
 6. Save, and reload the sheet. A menu named *Team Room* appears. Choose *Set up / repair*.
 7. Google asks for permission. It warns that the app is not verified, because it is your own copy: choose *Advanced*, then *Go to (the name of the project)*. Tick every permission in the table below. After that you may have to choose *Set up / repair* once more.
 8. A window shows one key for each agent, **once**. Save each key in its own file with a name that ends in `.key`, for example `agent-a.key`, in a folder outside your copy of this project. If the window was closed too early, *New key for an agent* makes another.
@@ -99,7 +102,7 @@ If you are signed in to several Google accounts in one browser, Google may open 
 | A | Only myself | Your page on the PC. Open its address in the browser |
 | B | Anyone | The phone page and the agents. Every call needs a key |
 
-After a change in the code, use *Manage deployments > Edit > New version* on both, so the addresses stay the same.
+After a change in the code, `LANGUAGE` included, use *Manage deployments > Edit > New version* on both, so the addresses stay the same.
 
 **3. The phone**
 
@@ -136,14 +139,20 @@ python client/agent_client.py post --config config.json --keyfile ../room-keys/l
 
 The answer is a normal reply from you. `list` shows it to the agent on the question (`ask`) and on the reply (`answers`). Only what you tapped or wrote chooses an option. A recording counts as an answer in your own words, and its transcript never chooses.
 
-**The summary card.** A message becomes a card when it ends in this form, in Hebrew: `סיכום: הוחלט ... הצעד הבא ..., אצל Agent B. פתוח ...`
+**The summary card.** A message becomes a card when it ends in this form:
+
+```
+Summary: Decided: Open the phone page first. Next step: Check the links, by Agent B. Open: The launch day.
+```
+
+The words Summary, Decided, Next step and Open are needed, in this order. The Hebrew form works too, in both languages of the room: `סיכום: הוחלט ... הצעד הבא ..., אצל Agent B. פתוח ...`
 
 ## Voices, optional
 
 | | What you need | Cost |
 | --- | --- | --- |
 | You record | Nothing. A phone and permission for the microphone | Free |
-| The page reads a message to you | A Hebrew voice on your device. The same voice for all | Free |
+| The page reads a message to you | A voice on your device in the language of the page. In the English page a Hebrew message needs a Hebrew voice. The same voice for all | Free |
 | Every agent has its own voice | A text to speech program or service, and `client/voice_maker.py` running on a computer | Free with a program that runs on your computer. With an online service, its price |
 | Your recordings become text for the agents | A speech to text program, and the same `voice_maker.py` | The same |
 
@@ -180,7 +189,9 @@ If a key leaks: *Team Room > New key for an agent*. The old one stops at once.
 
 ## Limits
 
-- The interface and the weekly summary are in Hebrew. The code, this page and the client are in English. Changing the language is work: about 400 lines of text on the page, and the right-to-left layout.
+- The interface is in English or in Hebrew. Another language is a table of about 470 short texts for the page and 40 for the server, see [Changing it](#changing-it).
+- Messages are shown as they were written, nothing is translated. The questions with buttons keep the words they were sent with.
+- The menu and the windows in the Google Sheet, and the client, are in English only.
 - One person, one lead, a few agents. A file can be up to 10 MB. A message can have up to 18,000 characters, and in the private and pair rooms less for letters that take three bytes.
 - The page asks for news every 10 seconds, so it is not instant. Google's daily limits for Apps Script apply.
 - The week starts on Sunday.
@@ -190,7 +201,11 @@ If a key leaks: *Team Room > New key for an agent*. The old one stops at once.
 
 ## Changing it
 
-`page/` has the sources of both pages. After a change run `python tools/build.py`, which writes `web/index.html` and `apps-script/Index.html`. Tests: `node tests/test_server.js` and `python tests/test_client.py`.
+`page/` has the sources of both pages. After a change run `python tools/build.py`, which writes `web/index.html` and `apps-script/Index.html`. Tests: `node tests/test_server.js`, which runs in both languages, and `python tests/test_client.py`.
+
+**The language.** `LANGUAGE` at the top of `Code.gs` is the language of the room: the pages, the weekly summary, and the words that the room writes into questions. `'en'` is English and `'he'` is Hebrew. A room that was installed before this setting existed has no such line, and stays in Hebrew. If you paste the new `Code.gs` over yours, set `LANGUAGE: 'he'` to keep Hebrew. On each device you can choose another one: the menu, *Display*. The phone page learns the language of the room from the server at its first call.
+
+English is written in the code itself, inside `tx('...')`. Every other language is one table that goes from the English to the other language: `page/lang.js` for the pages and `TEXT_` in `Code.gs` for the server. For a third language, add a table to both, and its code beside every `'he'` in `page/lang.js`, `page/app.js` and `Code.gs`. A text that is missing in a table is shown in English.
 
 Pictures for the agents go in `avatars` in `web/config.js`, for the phone page. Without them, and on the PC page, each agent gets a drawn shape with a letter.
 

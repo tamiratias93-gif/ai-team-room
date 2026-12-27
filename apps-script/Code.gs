@@ -30,6 +30,7 @@
 var ROOM = Object.freeze({
   TITLE: 'Team Room',
   TIME_ZONE: 'Etc/UTC', // for example 'Europe/Paris'. Put the same one in appsscript.json
+  LANGUAGE: 'en', // 'en' = English, 'he' = Hebrew, for the pages and for the words the room writes itself. Without this line: Hebrew, as in the first version
   OWNER: 'You',
   AGENTS: [
     { code: 'lead', name: 'Lead', lead: true },
@@ -37,6 +38,62 @@ var ROOM = Object.freeze({
     { code: 'b', name: 'Agent B' }
   ]
 });
+
+/* ========================================================================== */
+/* The words the room writes itself. English is written in the code, inside    */
+/* tx_('...'), and every other language is one table here. The words of the    */
+/* pages are in page/lang.js.                                                  */
+/* ========================================================================== */
+
+var TEXT_ = {
+  he: {
+    'Voice message': 'הודעה קולית',
+    'Picture': 'תמונה',
+    'Sticker, {0}': 'מדבקה, {0}',
+    'Not started': 'עוד לא התחיל',
+    'In progress': 'בעבודה',
+    'Completed': 'הושלם',
+    'Add a new section, {0}.': 'להוסיף סעיף חדש, {0}.',
+    'Change the section {0}, the new text.': 'לשנות את הסעיף {0}, הנוסח החדש.',
+    'Delete the section {0}.': 'למחוק את הסעיף {0}.',
+    'The reason: {0}': 'הסיבה, {0}',
+    'What was done': 'מה נעשה',
+    'No task was marked as done yet.': 'עוד לא סומנו משימות כגמורות.',
+    'What is open': 'מה פתוח',
+    'No open tasks.': 'אין משימות פתוחות.',
+    ', until {0}': ', עד {0}',
+    'and {0} more': 'ועוד {0}',
+    'Who waits for whom': 'מי מחכה למי',
+    'Nobody is waiting.': 'אף אחד לא מחכה.',
+    '{0} are waiting for {1}': '{0} מחכים ל{1}',
+    '{0} is waiting for {1}': '{0} מחכה ל{1}',
+    'What was decided in the team room': 'מה הוחלט בחדר הצוות',
+    '{0}. Next step: {1}. Open: {2}': '{0}. הצעד הבא {1}. פתוח {2}',
+    ', by {0}': ', אצל {0}',
+    '{0} to {1}': '{0} עד {1}',
+    '{0} {1}': '{0} ב{1}',
+    'January': 'ינואר',
+    'February': 'פברואר',
+    'March': 'מרץ',
+    'April': 'אפריל',
+    'May': 'מאי',
+    'June': 'יוני',
+    'July': 'יולי',
+    'August': 'אוגוסט',
+    'September': 'ספטמבר',
+    'October': 'אוקטובר',
+    'November': 'נובמבר',
+    'December': 'דצמבר'
+  }
+};
+function roomLang_() { return ROOM.LANGUAGE === 'en' ? 'en' : 'he'; } // no setting = a room from before there was one
+var LANG_ = roomLang_();
+/** The language of this one call: what the owner's page asked for, or else the language of the room. */
+function speak_(lang) { LANG_ = lang === 'en' || lang === 'he' ? lang : roomLang_(); }
+function tx_(k) {
+  var a = arguments, s = LANG_ !== 'en' && TEXT_[LANG_][k] || k;
+  return s.replace(/\{(\d)\}/g, function (_, i) { return a[Number(i) + 1]; });
+}
 
 /* ========================================================================== */
 /* Limits and constants                                                        */
@@ -157,14 +214,14 @@ function lock_() {
 function doGet() {
   var t = HtmlService.createTemplateFromFile('Index');
   t.mode = isOwner_() ? 'owner' : 'key';
-  t.config = JSON.stringify({ title: ROOM.TITLE, timeZone: ROOM.TIME_ZONE }).replace(/</g, '\\u003c');
+  t.config = JSON.stringify({ title: ROOM.TITLE, timeZone: ROOM.TIME_ZONE, language: roomLang_() }).replace(/</g, '\\u003c');
   return t.evaluate()
     .setTitle(ROOM.TITLE)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
 }
 
 function doPost(e) {
-  newRun_();
+  newRun_(); speak_();
   try {
     var raw = e && e.postData && typeof e.postData.contents === 'string' ? e.postData.contents : '';
     if (!raw || raw.length > CFG.MAX_MEDIA_BODY) return json_({ ok: false, error: 'bad_request' });
@@ -256,6 +313,7 @@ function uiInitBody_() {
     var members = readMembers_();
     return {
       me: CFG.OWNER_NAME,
+      lang: roomLang_(),
       members: { team: roomMemberNames_('team', members), private: roomMemberNames_('private', members) }
     };
   }
@@ -391,7 +449,7 @@ function revokePhone() {
 
 /** Runs a UI body; anything that escapes becomes one generic error. */
 function uiSafe_(fn) {
-  newRun_();
+  newRun_(); speak_();
   try {
     var out = fn();
     wakeNow_();
@@ -741,9 +799,9 @@ function publicAtt_(a) {
 
 function attLabel_(a) {
   if (!a) return '';
-  if (a.k === 'voice') return '🎤 הודעה קולית';
-  if (a.k === 'image') return '🖼️ תמונה';
-  if (a.k === 'sticker') return 'מדבקה, ' + a.n;
+  if (a.k === 'voice') return '🎤 ' + tx_('Voice message');
+  if (a.k === 'image') return '🖼️ ' + tx_('Picture');
+  if (a.k === 'sticker') return tx_('Sticker, {0}', a.n);
   if (a.k === 'audio') return '🎵 ' + a.n;
   return '📎 ' + a.n;
 }
@@ -1393,6 +1451,7 @@ function setup() {
 }
 
 function checkConfig_() {
+  if (ROOM.LANGUAGE !== undefined && ROOM.LANGUAGE !== 'en' && ROOM.LANGUAGE !== 'he') throw new Error("LANGUAGE must be 'en' or 'he'");
   var names = [ROOM.OWNER], codes = [], lead = 0;
   if (!Array.isArray(ROOM.AGENTS) || !ROOM.AGENTS.length) throw new Error('ROOM.AGENTS is empty');
   ROOM.AGENTS.forEach(function (a) {
@@ -1736,7 +1795,7 @@ var V2 = Object.freeze({
   STORE_HEADERS: ['id', 'rev', 'ts', 'data', 'sig'],
   STORES: ['library', 'proc', 'board', 'weeks', 'pairs', 'stickers', 'ideas'],
   STATES: ['open', 'work', 'done'],
-  STATE_TEXT: { open: 'עוד לא התחיל', work: 'בעבודה', done: 'הושלם' },
+  STATE_TEXT: { open: 'Not started', work: 'In progress', done: 'Completed' },
   BOARD_MANAGERS: [LEAD_.name], // may change every task; others only tasks they own, opened, or are waited for on
   STICKER_ADMINS: [LEAD_.name],
   MAX_TITLE: 200, MAX_NOTE: 500, MAX_PROJECT: 60, MAX_DUE: 40, MAX_STICKER_NAME: 60,
@@ -1745,7 +1804,7 @@ var V2 = Object.freeze({
   PAIR_LIST: 200,
   PAIR_ROWS: 2000, PAIR_ROWS_KEEP: 1500, // see archivePairs_
   MAX_STICKERS: 100, MAX_STICKER_BYTES: 3 * 1024 * 1024,
-  MONTHS: ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
+  MONTHS: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 });
 var STICKER_ID_RE_ = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
 var BIG_ACTIONS_ = ['post', 'voice', 'libraryAdd', 'stickerAdd']; // the only agent actions that may carry a file
@@ -1794,30 +1853,30 @@ function v2Dispatch_(member, req, members) {
 /* ---- owner calls: ui* = PC (Google login), k* = phone (personal key) ---- */
 
 function uiLibrary() { return uiSafe_(function () { requireOwner_(); return libraryBody_(); }); }
-function uiProcedures() { return uiSafe_(function () { requireOwner_(); return proceduresBody_(); }); }
+function uiProcedures(lang) { return uiSafe_(function () { requireOwner_(); return proceduresBody_(lang); }); }
 function uiProcDecide(id, decision) { return uiSafe_(function () { requireOwner_(); return procDecideBody_(id, decision); }); }
-function uiBoard() { return uiSafe_(function () { requireOwner_(); return boardBody_(); }); }
+function uiBoard(lang) { return uiSafe_(function () { requireOwner_(); return boardBody_(lang); }); }
 function uiBoardSet(id, changes) { return uiSafe_(function () { requireOwner_(); return boardSetBody_(id, changes); }); }
 function uiBoardAdd(id, task) { return uiSafe_(function () { requireOwner_(); return boardAddBody_(id, task); }); }
 function uiIdeaAdd(id, idea) { return uiSafe_(function () { requireOwner_(); return ideaAddBody_(id, idea); }); }
 function uiIdeaSet(id, changes) { return uiSafe_(function () { requireOwner_(); return ideaSetBody_(id, changes); }); }
 function uiIdeaTask(id, owner) { return uiSafe_(function () { requireOwner_(); return ideaTaskBody_(id, owner); }); }
-function uiPairs() { return uiSafe_(function () { requireOwner_(); return pairsBody_(); }); }
+function uiPairs(lang) { return uiSafe_(function () { requireOwner_(); return pairsBody_(lang); }); }
 function uiPairList(id) { return uiSafe_(function () { requireOwner_(); return pairListBody_(id); }); }
 function uiPairPost(pair, id, text, att) { return uiSafe_(function () { requireOwner_(); return pairPostBody_(pair, id, text, att); }); }
 function uiStickers() { return uiSafe_(function () { requireOwner_(); return stickersBody_(); }); }
 function uiSticker(id, still) { return uiSafe_(function () { requireOwner_(); return stickerBody_(id, still); }); }
 
 function kLibrary(key) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return libraryBody_(); }); }
-function kProcedures(key) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return proceduresBody_(); }); }
+function kProcedures(key, lang) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return proceduresBody_(lang); }); }
 function kProcDecide(key, id, decision) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return procDecideBody_(id, decision); }); }
-function kBoard(key) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return boardBody_(); }); }
+function kBoard(key, lang) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return boardBody_(lang); }); }
 function kBoardSet(key, id, changes) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return boardSetBody_(id, changes); }); }
 function kBoardAdd(key, id, task) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return boardAddBody_(id, task); }); }
 function kIdeaAdd(key, id, idea) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return ideaAddBody_(id, idea); }); }
 function kIdeaSet(key, id, changes) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return ideaSetBody_(id, changes); }); }
 function kIdeaTask(key, id, owner) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return ideaTaskBody_(id, owner); }); }
-function kPairs(key) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return pairsBody_(); }); }
+function kPairs(key, lang) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return pairsBody_(lang); }); }
 function kPairList(key, id) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return pairListBody_(id); }); }
 function kPairPost(key, pair, id, text, att) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return pairPostBody_(pair, id, text, att); }); }
 function kStickers(key) { return uiSafe_(function () { requireOwnerKey_(key); key = null; return stickersBody_(); }); }
@@ -1828,8 +1887,8 @@ function libraryBody_() {
   // Version 0 with a waiting proposal still opens the page, otherwise the first version could never be approved.
   return { items: libraryItems_(), procedures: p.version || p.proposal ? { version: p.version, approvedAt: p.approvedAt, waiting: !!p.proposal } : null }; // owner calls only (uiLibrary, kLibrary)
 }
-function proceduresBody_() { return procView_(false); }
-function boardBody_() { return boardView_(readMembers_()); }
+function proceduresBody_(lang) { speak_(lang); return procView_(false); }
+function boardBody_(lang) { speak_(lang); return boardView_(readMembers_()); }
 function boardSetBody_(id, changes) {
   // The page only changes the state, who is waited for, and who does it.
   if (!changes || typeof changes !== 'object' || Object.keys(changes).some(function (k) { return k !== 'state' && k !== 'waitsFor' && k !== 'owners'; })) throw clientError_('bad_request');
@@ -1846,7 +1905,7 @@ function ideaAddBody_(id, idea) {
 function ideaSetBody_(id, changes) { return { idea: ideaSet_(CFG.OWNER_NAME, id, changes) }; }
 /** The only way an idea becomes a task. Reached by uiIdeaTask and kIdeaTask, never by an agent action. */
 function ideaTaskBody_(id, owner) { return ideaTask_(id, owner, readMembers_()); }
-function pairsBody_() { return { pairs: pairsView_(null, readMembers_()) }; }
+function pairsBody_(lang) { speak_(lang); return { pairs: pairsView_(null, readMembers_()) }; }
 /** The only way to write as the owner in a pair. Reached by uiPairPost and kPairPost, never by an agent action. */
 function pairPostBody_(pair, id, text, att) {
   var m = readMembers_(), p = pairDefs_(m).filter(function (x) { return x.id === pair; })[0];
@@ -2163,10 +2222,10 @@ function applyChanges_(sections, changes) {
 
 function proposalText_(d) {
   return d.changes.map(function (c) {
-    return c.op === 'add' ? 'להוסיף סעיף חדש, ' + c.title + '.\n' + c.text
-      : c.op === 'replace' ? 'לשנות את הסעיף ' + c.title + ', הנוסח החדש.\n' + c.text
-        : 'למחוק את הסעיף ' + c.title + '.';
-  }).concat(d.note ? ['הסיבה, ' + d.note] : []).join('\n\n');
+    return c.op === 'add' ? tx_('Add a new section, {0}.', c.title) + '\n' + c.text
+      : c.op === 'replace' ? tx_('Change the section {0}, the new text.', c.title) + '\n' + c.text
+        : tx_('Delete the section {0}.', c.title);
+  }).concat(d.note ? [tx_('The reason: {0}', d.note)] : []).join('\n\n');
 }
 
 function procView_(forAgent) {
@@ -2232,11 +2291,11 @@ function weekId_(ms) {
   return new Date(d - new Date(d).getUTCDay() * 864e5).toISOString().slice(0, 10);
 }
 function shiftWeek_(id, weeks) { return new Date(Date.parse(id + 'T00:00:00Z') + weeks * 7 * 864e5).toISOString().slice(0, 10); }
-/** "20 עד 26 בדצמבר" */
+/** "20 to 26 December" */
 function weekLabel_(id) {
   var a = new Date(id + 'T00:00:00Z'), b = new Date(a.getTime() + 6 * 864e5);
-  var ma = V2.MONTHS[a.getUTCMonth()], mb = V2.MONTHS[b.getUTCMonth()];
-  return a.getUTCDate() + (ma === mb ? '' : ' ב' + ma) + ' עד ' + b.getUTCDate() + ' ב' + mb;
+  var ma = tx_(V2.MONTHS[a.getUTCMonth()]), mb = tx_(V2.MONTHS[b.getUTCMonth()]);
+  return tx_('{0} to {1}', ma === mb ? a.getUTCDate() : tx_('{0} {1}', a.getUTCDate(), ma), tx_('{0} {1}', b.getUTCDate(), mb));
 }
 
 function publicTask_(r) {
@@ -2295,8 +2354,8 @@ function weekData_(recs, week, members) {
   var dec = teamSummaries_([week], members);
   var o = {
     n: [done.length, open.length, dec.length],
-    done: done.slice(-50).map(function (r) { return { o: andList_(owners_(r.data)), t: r.data.title }; }),
-    open: open.slice(-50).map(function (r) { return { o: andList_(owners_(r.data)), m: owners_(r.data).length > 1 ? 1 : 0, t: r.data.title, s: r.data.state, d: r.data.due, w: r.data.waitsFor, wn: cut(r.data.waitNote, 120) }; }),
+    done: done.slice(-50).map(function (r) { return { o: owners_(r.data), t: r.data.title }; }),
+    open: open.slice(-50).map(function (r) { return { o: owners_(r.data), m: owners_(r.data).length > 1 ? 1 : 0, t: r.data.title, s: r.data.state, d: r.data.due, w: r.data.waitsFor, wn: cut(r.data.waitNote, 120) }; }),
     dec: dec.slice(-15).map(function (x) { return { id: x.id, by: x.by, d: cut(x.dec, 300), n: cut(x.next, 200), w: x.owner, o: cut(x.open, 200) }; })
   };
   while (JSON.stringify(o).length > CFG.MAX_CELL - 1000) (o.open.length > o.done.length ? o.open : o.done.length ? o.done : o.dec).shift();
@@ -2305,22 +2364,22 @@ function weekData_(recs, week, members) {
 
 function weekText_(o) {
   var L = [];
-  function more(all, shown) { if (all > shown) L.push('ועוד ' + (all - shown)); }
-  L.push('מה נעשה');
-  if (!o.n[0]) L.push('עוד לא סומנו משימות כגמורות.');
-  o.done.forEach(function (t) { L.push(t.o + ', ' + t.t); });
+  function more(all, shown) { if (all > shown) L.push(tx_('and {0} more', all - shown)); }
+  L.push(tx_('What was done'));
+  if (!o.n[0]) L.push(tx_('No task was marked as done yet.'));
+  o.done.forEach(function (t) { L.push(andList_(t.o) + ', ' + t.t); });
   more(o.n[0], o.done.length);
-  L.push('', 'מה פתוח');
-  if (!o.n[1]) L.push('אין משימות פתוחות.');
-  o.open.forEach(function (t) { L.push(t.o + ', ' + t.t + ' (' + V2.STATE_TEXT[t.s] + (t.d ? ', עד ' + t.d : '') + ')'); });
+  L.push('', tx_('What is open'));
+  if (!o.n[1]) L.push(tx_('No open tasks.'));
+  o.open.forEach(function (t) { L.push(andList_(t.o) + ', ' + t.t + ' (' + tx_(V2.STATE_TEXT[t.s]) + (t.d ? tx_(', until {0}', t.d) : '') + ')'); });
   more(o.n[1], o.open.length);
   var wait = o.open.filter(function (t) { return t.w; });
-  L.push('', 'מי מחכה למי');
-  if (!wait.length) L.push('אף אחד לא מחכה.');
-  wait.forEach(function (t) { L.push(t.o + (t.m ? ' מחכים ל' : ' מחכה ל') + (/^[א-ת]/.test(t.w) ? '' : '-') + t.w + ', ' + t.t + (t.wn ? '. ' + t.wn : '')); });
+  L.push('', tx_('Who waits for whom'));
+  if (!wait.length) L.push(tx_('Nobody is waiting.'));
+  wait.forEach(function (t) { L.push(tx_(t.m || String(t.o) === 'You' ? '{0} are waiting for {1}' : '{0} is waiting for {1}', andList_(t.o), hePre_(t.w) + t.w) + ', ' + t.t + (t.wn ? '. ' + t.wn : '')); });
   if (o.dec.length) {
-    L.push('', 'מה הוחלט בחדר הצוות');
-    o.dec.forEach(function (x) { L.push(x.d + '. הצעד הבא ' + x.n + (x.w ? ', אצל ' + x.w : '') + '. פתוח ' + x.o); });
+    L.push('', tx_('What was decided in the team room'));
+    o.dec.forEach(function (x) { L.push(tx_('{0}. Next step: {1}. Open: {2}', x.d, x.n + (x.w ? tx_(', by {0}', x.w) : ''), x.o)); });
     more(o.n[2], o.dec.length);
   }
   return L.join('\n');
@@ -2331,7 +2390,7 @@ function teamSummaries_(weeks, members) {
   var names = roomMemberNames_('team', members), secret = hmacSecret_(), out = [];
   var from = Date.parse(weeks.slice().sort()[0] + 'T00:00:00Z') - 864e5;
   readRows_('team').forEach(function (m) {
-    if (m.tsMs < from || m.raw.text.indexOf('סיכום') < 0 || !openMsg_(m, secret)) return;
+    if (m.tsMs < from || !/סיכום|summary/i.test(m.raw.text) || !openMsg_(m, secret)) return;
     var s = parseSummary_(untag_(m.text), names);
     if (s && weeks.indexOf(weekId_(m.tsMs)) >= 0) out.push({ id: m.id, ts: m.ts, by: m.author, dec: s.dec, next: s.next, owner: s.owner, open: s.open });
   });
@@ -2339,44 +2398,65 @@ function teamSummaries_(weeks, members) {
 }
 
 /**
- * A closing line at the end of a message: "סיכום: הוחלט ... הצעד הבא ... פתוח ...". All three parts, in this order, or null.
- * {at: where it starts, dec, next, open}. Plain searches only, on at most CARD_MAX letters: the text comes from others, so no pattern here may
- * go back and forth over it. The same function is in the page and on the server.
+ * A closing line at the end of a message. All three parts, in this order, or null:
+ *   Summary: Decided ... Next step: ..., by <name>. Open: ...
+ *   סיכום: הוחלט ... הצעד הבא ..., אצל <name>. פתוח ...
+ * Both languages always work, whatever the language of the room. In English "Next step" and "Open" stand at the start of a sentence or before a colon,
+ * so "open the page" inside a sentence is only words. {at: where it starts, dec, next, open}. Plain searches only, on at most CARD_MAX letters:
+ * the text comes from others, so no pattern here may go back and forth over it. The same function is in the page and on the server.
  */
 var CARD_MAX = 2400;
+var CARD_WORDS = [
+  { sum: 'סיכום', dec: 'הוחלט', next: 'צעד הבא', open: 'פתוח', letter: /[א-ת]/, before: [['ה'], ['עוד ', 'נשאר ', 'עדיין ', 'מה ']] },
+  { sum: 'summary', dec: 'decided', next: 'next step', open: 'open', letter: /[a-z]/, before: [['the '], ['still ', 'what is ']], strict: true }];
 function cardParts_(t) {
-  var W = 'סיכום', at = -1, i = -1, p, c;
   t = String(t || '');
-  while ((i = t.indexOf(W, i + 1)) >= 0) { // the last one that opens a line or a sentence
-    c = t.charAt(i + W.length); if (c >= 'א' && c <= 'ת') continue;
+  return CARD_WORDS.map(function (W) { return cardIn_(t, W); }).reduce(function (a, b) { return a && b ? (a.at > b.at ? a : b) : a || b; });
+}
+function cardIn_(t, W) {
+  function low(s) { return W.strict ? s.replace(/[A-Z]/g, function (c) { return c.toLowerCase(); }) : s; } // the length stays
+  var at = -1, i = -1, p, l = low(t);
+  while ((i = l.indexOf(W.sum, i + 1)) >= 0) { // the last one that opens a line or a sentence
+    if (W.letter.test(l.charAt(i + W.sum.length))) continue;
     p = t.slice(Math.max(0, i - 2), i) === '**' ? i - 2 : i; var s = p;
     while (p > 0 && ' \t\u00a0'.indexOf(t.charAt(p - 1)) >= 0) p--;
     if (p === 0 || t.charAt(p - 1) === '\n' || (p < s && '.!?'.indexOf(t.charAt(p - 1)) >= 0)) at = s;
   }
   if (at < 0 || t.length - at > CARD_MAX) return null;
   var x = t.slice(at).replace(/\s+/g, function (w) { return w.indexOf('\n') < 0 ? ' ' : '\n'; });
-  var D = 'הוחלט', N = 'צעד הבא', O = 'פתוח', d = x.indexOf(D), n, o;
-  if (d < 0 || d > 40 || /[\n:,.]/.test(x.slice(0, d).replace(/^\**/, '').slice(W.length).replace(/[:,.]?[\s*]*$/, ''))) return null;
+  function find(word, k) { // where the word is, from the second letter on
+    for (var y = low(x), j = 0, b, a; (j = y.indexOf(word, j + 1)) >= 0;) {
+      if (!W.strict) return j;
+      a = y.slice(j + word.length, j + word.length + 5); b = drop(y.slice(Math.max(0, j - 12), j), W.before[k]).slice(-4);
+      if (W.letter.test(a.charAt(0)) && !(k === 0 && /^s[^a-z]/.test(a))) continue;
+      if (/^s? ?\*{0,2} ?:/.test(a) && !W.letter.test(b.slice(-1)) || /[.!?;\n] ?\*{0,2}$/.test(b)) return j;
+    }
+    return -1;
+  }
   function edge(a, end, marks) { // without the marks at one edge
     var k = 0; while (k < a.length && marks.indexOf(a.charAt(end ? a.length - 1 - k : k)) >= 0) k++;
     return end ? a.slice(0, a.length - k) : a.slice(k);
   }
-  function drop(a, list) { list.forEach(function (w) { if (a.slice(-w.length) === w) a = a.slice(0, -w.length); }); return a; }
-  x = edge(x.slice(d + D.length), false, ' \n*:,');
-  if ((n = x.indexOf(N, 1)) < 0) return null;
-  var dec = edge(drop(x.slice(0, n), ['ה']), true, ' \n*.;,|/');
-  x = edge(x.slice(n + N.length), false, ' \n*:,');
-  if ((o = x.indexOf(O, 1)) < 0) return null;
-  var next = edge(drop(x.slice(0, o), ['עוד ', 'נשאר ', 'עדיין ', 'מה ']), true, ' \n*.;,|/'), open = edge(x.slice(o + O.length), false, ' \n*:,').trim();
+  function drop(a, list) { list.forEach(function (w) { if (low(a.slice(-w.length)) === w) a = a.slice(0, -w.length); }); return a; }
+  function rest(j, word) { j += word.length; if (W.strict && /^s[^a-z]/.test(low(x.slice(j, j + 2)))) j++; return edge(x.slice(j), false, ' \n*:,'); }
+  var d = low(x).indexOf(W.dec), n, o;
+  if (d < 0 || d > 40 || /[\n:,.]/.test(x.slice(0, d).replace(/^\**/, '').slice(W.sum.length).replace(/[:,.]?[\s*]*$/, ''))) return null;
+  if (W.strict && (W.letter.test(low(x.charAt(d - 1))) || W.letter.test(low(x.charAt(d + W.dec.length))))) return null;
+  x = rest(d, W.dec);
+  if ((n = find(W.next, 0)) < 0) return null;
+  var dec = edge(drop(x.slice(0, n), W.before[0]), true, ' \n*.;,|/');
+  x = rest(n, W.next);
+  if ((o = find(W.open, 1)) < 0) return null;
+  var next = edge(drop(x.slice(0, o), W.before[1]), true, ' \n*.;,|/'), open = rest(o, W.open).trim();
   if (!dec || !next || !open || dec.length > 600 || next.length > 600 || open.length > 900) return null;
   return { at: at, dec: dec.trim(), next: next.trim(), open: open.replace(/\.$/, '') };
 }
-/** Who does the next step: "..., אצל <name>" at its end. -> {next, owner}. */
+/** Who does the next step: "..., by <name>" or "..., אצל <name>" at its end. -> {next, owner}. */
 function cardOwner_(next, names) {
   var s = next.replace(/[\s)]+$/, ''), hit = null;
   names.forEach(function (n) {
     if (hit || n === 'all' || s.slice(-n.length) !== n) return;
-    var a = s.slice(0, -n.length).slice(-40), m = /(?:^|[\s,(])(?:אצל|אחראית?|באחריות) ?[:,]? ?$/.exec(a);
+    var a = s.slice(0, -n.length).slice(-40), m = /(?:^|[\s,(])(?:אצל|אחראית?|באחריות) ?[:,]? ?$/.exec(a) || /(?:^|[,(;.]) ?(?:by|with|owner|owned by|assigned to) ?[:,]? ?$/i.exec(a);
     if (m) hit = { next: s.slice(0, s.length - n.length - (a.length - m.index)).replace(/[\s,(]{1,9}$/, ''), owner: n };
   });
   return hit || { next: next, owner: '' };
@@ -2398,7 +2478,13 @@ function owners_(d) { return Array.isArray(d.owners) && d.owners.length ? d.owne
 function asked_(d) { return Array.isArray(d.asked) ? d.asked.slice() : []; }
 /** A real doer, not one who only keeps the task until somebody joins. */
 function doesIt_(d, n) { return !!n && n !== d.hold && owners_(d).indexOf(n) >= 0; }
-function andList_(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' ו' + (/^[א-ת]/.test(a[a.length - 1]) ? '' : '-') + a[a.length - 1]; }
+/** "Lead, Agent A and Agent B". Weeks that were closed by the first version hold these words already joined, in Hebrew. */
+function andList_(a) {
+  if (!Array.isArray(a)) return LANG_ === 'he' ? a : a.replace(/ ו-(?=[^א-ת])/, ' and ');
+  return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + (LANG_ === 'he' ? ' ו' + hePre_(a[a.length - 1]) : ' and ') + a[a.length - 1];
+}
+/** In Hebrew a letter stands before the name, with a hyphen when the name is in other letters. */
+function hePre_(name) { return LANG_ !== 'he' || /^[א-ת]/.test(name) ? '' : '-'; }
 function setAsked_(d, list) {
   var was = asked_(d);
   if (!list.length) { delete d.asked; delete d.askAt; return; }
@@ -2869,7 +2955,7 @@ function pairsView_(me, members) {
   });
 }
 
-function pairLine_(m) { return m.text.trim() ? m.text : m.transcript || (m.attachment ? (m.attachment.kind === 'image' ? 'תמונה' : 'הודעה קולית') : ''); }
+function pairLine_(m) { return m.text.trim() ? m.text : m.transcript || (m.attachment ? (m.attachment.kind === 'image' ? tx_('Picture') : tx_('Voice message')) : ''); }
 
 function pairListBody_(id) {
   var members = readMembers_();
@@ -3303,7 +3389,7 @@ function markOf_(v, parent) {
  */
 function syncBody_(room, q) {
   checkRoom_(room);
-  q = q && typeof q === 'object' && !Array.isArray(q) ? q : {};
+  q = q && typeof q === 'object' && !Array.isArray(q) ? q : {}; speak_(q.lang);
   var h = q.h === undefined || q.h === null ? [] : q.h, have = {};
   if (!Array.isArray(h) || h.length > CFG.UI_LIMIT) throw clientError_('bad_request');
   h.forEach(function (x) { if (typeof x !== 'string' || !/^[0-9a-z]{1,14}$/.test(x)) throw clientError_('bad_request'); have['h:' + x] = true; });
@@ -3326,7 +3412,7 @@ function syncBody_(room, q) {
   res.typing = typingNow_(room, members, shown);
   res.viewed = viewedIds_();
   res.now = nowItems_(members);
-  if (q.init === true) { res.me = CFG.OWNER_NAME; res.members = { team: roomMemberNames_('team', members), private: roomMemberNames_('private', members) }; }
+  if (q.init === true) { res.me = CFG.OWNER_NAME; res.lang = roomLang_(); res.members = { team: roomMemberNames_('team', members), private: roomMemberNames_('private', members) }; }
   return res;
 }
 
@@ -3803,35 +3889,42 @@ function kViewed(key, ids) { return uiSafe_(function () { requireOwnerKey_(key);
  * The question is a normal signed message of the lead. Its options stand in its own text, so an agent that reads only text sees them too.
  * A tap is a normal signed message of the owner, a reply that holds the words of the option. Nothing else is stored: whether a question
  * was answered, and how, is always read from the messages. Only the owner's page writes as the owner.
+ * These words are part of signed messages. They are written in the language of the room and read in both, so never change them: old questions would stop being questions.
  */
 var ASK = Object.freeze({
   WHO: LEAD_.name, MIN: 2, MAX: 5, OPT: 80, CHANGE_MS: 60 * 60000,
-  HEAD: 'אפשרויות לתשובה:', TAIL: 'אפשר גם תשובה אחרת, במילים שלך.', TIP: ' (מומלץ)', OTHER: 'תשובה אחרת', WAS: '\n(במקום התשובה הקודמת, '
+  en: { HEAD: 'Possible answers:', TAIL: 'Another answer is fine too, in your own words.', TIP: ' (recommended)', OTHER: 'Another answer', WAS: '\n(instead of the earlier answer, ', OWN: 'in my own words' },
+  he: { HEAD: 'אפשרויות לתשובה:', TAIL: 'אפשר גם תשובה אחרת, במילים שלך.', TIP: ' (מומלץ)', OTHER: 'תשובה אחרת', WAS: '\n(במקום התשובה הקודמת, ', OWN: 'במילים שלי' }
 });
+var ASK_LANGS_ = ['en', 'he'];
 
 function askLine_(v, max) { return lineText_(v, max, true).replace(/\s+/g, ' '); }
 /** The whole text of a question. o: {text, options, recommend: 0 = none or 1..} */
 function askText_(o) {
-  var text = cleanText_(typeof o.text === 'string' ? o.text : '').trim(), opts = o.options, r = o.recommend === undefined || o.recommend === null ? 0 : o.recommend;
+  var text = cleanText_(typeof o.text === 'string' ? o.text : '').trim(), opts = o.options, r = o.recommend === undefined || o.recommend === null ? 0 : o.recommend, W = ASK[roomLang_()];
   if (!text || !Array.isArray(opts) || opts.length < ASK.MIN || opts.length > ASK.MAX) throw clientError_('bad_request');
   opts = opts.map(function (x) { return askLine_(x, ASK.OPT); });
-  if (opts.some(function (x, i) { return opts.indexOf(x) !== i || x === ASK.OTHER || x.indexOf(ASK.TIP.trim()) >= 0; })) throw clientError_('bad_request');
+  if (opts.some(function (x, i) { return opts.indexOf(x) !== i || ASK_LANGS_.some(function (l) { return x === ASK[l].OTHER || x.indexOf(ASK[l].TIP.trim()) >= 0; }); })) throw clientError_('bad_request');
   if (typeof r !== 'number' || Math.floor(r) !== r || r < 0 || r > opts.length) throw clientError_('bad_request');
-  var s = text + '\n\n' + ASK.HEAD + '\n' + opts.map(function (x, i) { return (i + 1) + '. ' + x + (r === i + 1 ? ASK.TIP : ''); }).join('\n') + '\n' + ASK.TAIL;
+  var s = text + '\n\n' + W.HEAD + '\n' + opts.map(function (x, i) { return (i + 1) + '. ' + x + (r === i + 1 ? W.TIP : ''); }).join('\n') + '\n' + W.TAIL;
   if (s.length > CFG.MAX_TEXT) throw clientError_('too_long');
   if (!askParse_(s)) throw clientError_('bad_request');
   return s;
 }
 /** {q, options, recommend} or null. Reads only the end of a text, and only what askText_ could have written. */
 function askParse_(text) {
-  var s = untag_(String(text || '')), end = '\n' + ASK.TAIL, at;
-  if (s.slice(-end.length) !== end || (at = s.lastIndexOf('\n' + ASK.HEAD + '\n')) < 0) return null;
-  var lines = s.slice(at + ASK.HEAD.length + 2, -end.length).split('\n'), o = { q: s.slice(0, at).trim(), options: [], recommend: 0 };
+  var s = untag_(String(text || ''));
+  return ASK_LANGS_.reduce(function (got, l) { return got || askRead_(s, ASK[l]); }, null);
+}
+function askRead_(s, W) {
+  var end = '\n' + W.TAIL, at;
+  if (s.slice(-end.length) !== end || (at = s.lastIndexOf('\n' + W.HEAD + '\n')) < 0) return null;
+  var lines = s.slice(at + W.HEAD.length + 2, -end.length).split('\n'), o = { q: s.slice(0, at).trim(), options: [], recommend: 0 };
   if (!o.q || lines.length < ASK.MIN || lines.length > ASK.MAX) return null;
   for (var i = 0; i < lines.length; i++) {
     var m = /^(\d)\. (.+)$/.exec(lines[i]), w = m && m[2];
     if (!m || Number(m[1]) !== i + 1) return null;
-    if (w.slice(-ASK.TIP.length) === ASK.TIP) { if (o.recommend) return null; o.recommend = i + 1; w = w.slice(0, -ASK.TIP.length); }
+    if (w.slice(-W.TIP.length) === W.TIP) { if (o.recommend) return null; o.recommend = i + 1; w = w.slice(0, -W.TIP.length); }
     o.options.push(w);
   }
   return o;
@@ -3843,7 +3936,7 @@ function askOf_(v) {
 }
 /** Which option the words of the owner are: {n: 1.. or 0 = in other words, text}. */
 function askPick_(ask, text) {
-  var t = String(text || '').trim(), at = t.lastIndexOf(ASK.WAS);
+  var t = String(text || '').trim(), at = Math.max.apply(null, ASK_LANGS_.map(function (l) { return t.lastIndexOf(ASK[l].WAS); }));
   if (at > 0 && t.slice(-1) === ')') t = t.slice(0, at);
   var n = ask.options.indexOf(t) + 1;
   return n ? { n: n, text: t } : { n: 0, text: String(text || '').trim() };
@@ -3922,7 +4015,7 @@ function answerBody_(room, qid, n, id) {
     }
     if (old && old.n === n) return { done: false, why: 'same', ask: x.show };
     if (old && Date.now() > Date.parse(x.show.until)) return { done: false, why: 'late', ask: x.show };
-    var text = x.ask.options[n - 1] + (old ? ASK.WAS + (old.n ? old.text : 'במילים שלי') + ')' : '');
+    var text = x.ask.options[n - 1] + (old ? ASK[roomLang_()].WAS + (old.n ? old.text : ASK[roomLang_()].OWN) + ')' : '');
     postMessage_(CFG.OWNER_NAME, room, { id: id, text: text, to: [ASK.WHO], replyTo: qid, att: null }, members);
     x = look();
     if (!x.by[id] || !openView_(x.by[id], secret)) throw clientError_('bad_request');

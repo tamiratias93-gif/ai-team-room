@@ -21,7 +21,7 @@ More (every command also needs --config CFG --keyfile KEY):
   typing        --room team --state start|stop        "typing now" for 20 seconds, or until your message arrives
   typing        --room team --for 90                  keeps it on while you write, then stops (Ctrl+C stops it too)
   post          --room R --text Q --ask [--option O --option O ..] [--recommend N]    a question to the owner with answer buttons, 2 to 5
-                options. Without --option: כן / לא. N = which one I recommend, 1 is the first. "In my own words" is always there (lead only)
+                options. Without --option: Yes / No (כן / לא when the question has Hebrew letters). N = which one I recommend, 1 is the first. "In my own words" is always there (lead only)
                 list shows the answer: "ask" on the question, "answers" on the message of the owner. The last answer counts
   post          --room team --text "..." --voice      asks for this text in your own voice (adds the tag [voice]; the lead makes the recording)
   library-add   --file PATH --note "what is in it" [--project P] [--id ID]
@@ -203,7 +203,7 @@ def cmd_post(a):
     if a.ask:
         if a.voice or a.to != "all":
             raise SystemExit("post: --ask goes to the owner, without --voice or --to")
-        q = {"place": a.room, "id": a.id or new_id(), "text": text, "options": a.option or ["כן", "לא"], "recommend": a.recommend, "replyTo": a.reply_to}
+        q = {"place": a.room, "id": a.id or new_id(), "text": text, "options": a.option or yes_no(text), "recommend": a.recommend, "replyTo": a.reply_to}
         out(simple(a, "ask", **q))
         return
     if a.option or a.recommend is not None:
@@ -377,6 +377,10 @@ def cmd_set_transcript(a):
 
 def new_id():
     return "ag-" + uuid.uuid4().hex
+
+
+def yes_no(text):
+    return ["כן", "לא"] if any("א" <= c <= "ת" for c in text) else ["Yes", "No"]
 
 
 def read_text(a, what, required=True):
