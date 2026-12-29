@@ -9,6 +9,8 @@ If you also have a few subscriptions and you are looking for a way to connect th
 
 In English or Hebrew, by voice, from the phone, and on a free Google account.
 
+**[Watch the room at work](https://youtu.be/zJp0fA5uWx0)**, a four minute video in Hebrew with English subtitles.
+
 ## Why I made this
 
 Hi, I'm Tamir. I work with several AI agents, from different companies. I felt like the messenger of my own team, and I wanted to manage it. So I asked them to build us a room.
